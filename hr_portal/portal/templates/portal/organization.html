@@ -72,7 +72,7 @@
   <div class="col-xl-7">
     <div class="panel h-100">
       <h6 class="mb-1">Designations <span class="text-secondary small">({{ designations|length }})</span></h6>
-      <p class="small text-secondary">A designation is only a job title. {% if is_manager %}What each person may do is set on the <a href="{% url 'permissions' %}">Permissions</a> page.{% else %}Permissions are given to each person by Admin / HR.{% endif %}</p>
+      <!-- <p class="small text-secondary">A designation is only a job title. {% if is_manager %}What each person may do is set on the <a href="{% url 'permissions' %}">Permissions</a> page.{% else %}Permissions are given to each person by Admin / HR.{% endif %}</p> -->
       <div class="table-responsive">
         <table class="table fancy-table stack-table align-middle mb-0">
           <thead><tr><th>Designation</th><th>Description</th><th>Employees</th>{% if is_manager %}<th class="text-end">Actions</th>{% endif %}</tr></thead>
@@ -102,7 +102,7 @@
         <h6 class="mb-0 me-auto">Leave types &amp; yearly credit</h6>
         {% if is_manager %}<a class="btn btn-outline-light btn-sm" href="{% url 'leavetype_create' %}">+ Add</a>{% endif %}
       </div>
-      <p class="small text-secondary">Every employee gets this many days of each leave type per year.</p>
+      <!-- <p class="small text-secondary">Every employee gets this many days of each leave type per year.</p> -->
       <div class="table-responsive">
         <table class="table fancy-table stack-table align-middle mb-0">
           <thead><tr><th>Leave type</th><th>Days / year</th>{% if is_manager %}<th class="text-end">Actions</th>{% endif %}</tr></thead>

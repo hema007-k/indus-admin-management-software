@@ -24,7 +24,7 @@
               <div class="bubble">
                 <div class="bubble-by">{% if g.mine %}You{% else %}{{ g.sender.get_full_name|default:g.sender.username|default:"-" }}{% endif %}</div>
                 <div class="bubble-text">{{ g.message|linebreaksbr }}</div>
-                <div class="bubble-time">{{ g.created_at|date:"d-M-Y h:i A" }}</div>
+                <div class="bubble-time"><span class="dt">{{ g.created_at|date:"d-M-Y h:i A" }}</span></div>
               </div>
             </div>
           {% empty %}
@@ -39,7 +39,7 @@
             <strong class="me-auto"><svg class="ico" width="16" height="16"><use href="#i-chat"/></svg> Chat to send <span class="text-secondary small">({{ outbox|length }})</span></strong>
             <button type="button" class="btn btn-orange btn-sm" data-wa-next><svg class="ico" width="15" height="15"><use href="#i-send"/></svg> Open next chat</button>
           </div>
-          <p class="small text-secondary mb-2">On a computer this opens the web chat; on a phone it opens the chat app. The message is already typed - press send, then <strong>Done</strong>.</p>
+          <!-- <p class="small text-secondary mb-2">On a computer this opens the web chat; on a phone it opens the chat app. The message is already typed - press send, then <strong>Done</strong>.</p> -->
           <div class="table-responsive">
             <table id="chat-outbox-table" class="table fancy-table stack-table align-middle mb-0">
               <thead><tr><th>To</th><th>Message</th><th class="text-end">Action</th></tr></thead>
@@ -47,7 +47,7 @@
               {% for n in outbox %}
                 <tr data-wa-row>
                   <td data-label="To"><strong>{{ n.recipient.full_name }}</strong><div class="small text-secondary">{{ n.recipient.phone|default:"no number" }}</div></td>
-                  <td data-label="Message">{{ n.message|truncatechars:90 }}</td>
+                  <td data-label="Message" style="text-wrap: wrap !important;">{{ n.message|truncatechars:90 }}</td>
                   <td data-label="Actions" class="text-end text-nowrap">
                     {% if n.link %}
                       <a class="btn btn-primary btn-sm" href="{{ n.link }}" data-wa data-wa-phone="{{ n.number }}" data-wa-text="{{ n.message }}" target="_blank" rel="noopener"><svg class="ico" width="15" height="15"><use href="#i-chat"/></svg> Open chat</a>
@@ -64,12 +64,11 @@
         </div>
         {% endif %}
       </div>
-
       <form method="post" class="chat-composer" data-ajax-post>{% csrf_token %}
         <textarea class="form-control" name="message" rows="1" maxlength="1000" placeholder="Type a message..." aria-label="Message" required data-chat-input {% if not members %}disabled{% endif %}></textarea>
         <button class="btn btn-primary chat-send" type="submit" title="Send to group" aria-label="Send to group" {% if not members %}disabled{% endif %}><svg class="ico" width="20" height="20"><use href="#i-send"/></svg></button>
       </form>
-      <div class="chat-hint small text-secondary">Goes to the portal notifications{% if cloud %} and straight to chat{% else %} + the chat buttons above{% endif %}. Enter = send, Shift+Enter = new line.</div>
+      <!-- <div class="chat-hint small text-secondary">Goes to the portal notifications{% if cloud %} and straight to chat{% else %} + the chat buttons above{% endif %}. Enter = send, Shift+Enter = new line.</div> -->
     </div>
   </div>
 

@@ -65,11 +65,9 @@ class PersonalDetailsMixin:
         f = self.fields
         f["phone"].label = "Contact number (WhatsApp)"
         f["phone"].widget.attrs["placeholder"] = "10 digit number, e.g. 9876543210"
-        f["phone"].required = True
+        f["phone"].required = False            # not compulsory - but if it is typed it must be a valid number
         f["blood_group"].choices = [("", "Select blood group")] + list(Employee.BLOOD_GROUPS)
-        f["blood_group"].required = True
-        f["phone"].error_messages["required"] = "Enter the contact number."
-        f["blood_group"].error_messages["required"] = "Select the blood group."
+        f["blood_group"].required = False      # not compulsory
         f["date_of_birth"] = forms.DateField(
             label="Date of birth", required=False,
             widget=forms.DateInput(attrs={"data-date": "1", "autocomplete": "off", "placeholder": "dd-mm-yyyy"}, format="%Y-%m-%d"))
@@ -186,12 +184,12 @@ class PersonalDetailsMixin:
 class EmployeeForm(PersonalDetailsMixin, BootstrapMixin, forms.ModelForm):
     """Add / edit an employee (Admin / HR / people with the Employees create / edit permission).
 
-    Compulsory: employee code, name, contact number, mail id, blood group. Everything else is optional."""
+    Compulsory: employee code and name. Blood group, contact number and mail id are optional (phone / mail must be valid when given)."""
 
     username = forms.CharField(max_length=150)
     first_name = forms.CharField(max_length=150, label="Name")
     last_name = forms.CharField(max_length=150, required=False)
-    email = forms.EmailField(required=True, label="Mail id")
+    email = forms.EmailField(required=False, label="Mail id", error_messages={"invalid": "Enter a valid mail id, e.g. name@company.com."})
     password = forms.CharField(
         required=False,
         widget=forms.PasswordInput(render_value=False),
@@ -217,7 +215,6 @@ class EmployeeForm(PersonalDetailsMixin, BootstrapMixin, forms.ModelForm):
         if not is_edit:
             self.fields["employee_id"].initial = next_employee_code()      # suggested - can be changed
         self.fields["first_name"].error_messages["required"] = "Enter the name."
-        self.fields["email"].error_messages["required"] = "Enter the mail id."
         self.fields["email"].widget.attrs["placeholder"] = "name@company.com"
         self._setup_personal()
         self.fields["display_priority"].widget.attrs.update({"min": 1, "max": 100})
@@ -317,7 +314,7 @@ class SelfProfileForm(PersonalDetailsMixin, BootstrapMixin, forms.ModelForm):
     """'Edit my details': an employee changes everything about himself except the employee code and the name
     (those, and the department / designation / permissions, are changed by HR)."""
 
-    email = forms.EmailField(required=True, label="Mail id")
+    email = forms.EmailField(required=False, label="Mail id", error_messages={"invalid": "Enter a valid mail id, e.g. name@company.com."})
 
     class Meta:
         model = Employee
@@ -325,7 +322,6 @@ class SelfProfileForm(PersonalDetailsMixin, BootstrapMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["email"].error_messages["required"] = "Enter your mail id."
         self.fields["email"].initial = self.instance.user.email
         self._setup_personal()
         self._style()

@@ -1,7 +1,7 @@
 {% extends base_template|default:"portal/base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<h5 class="page-title">{{ my_title|default:my_role }} Dashboard <span class="text-secondary fs-6">&middot; {{ today|date:"l, d-M-Y" }}</span></h5>
+<h5 class="page-title">{{ my_title|default:my_role }} Dashboard <span class="text-secondary fs-6">&middot; <span class="dt">{{ today|date:"l, d-M-Y" }}</span></span></h5>
 
 <div class="tiles tiles-lg mb-3">
   <div class="tile tile-accent"><span class="tile-ico"><svg width="20" height="20"><use href="#i-users"/></svg></span><div class="tile-num">{{ total_employees }}</div><div class="tile-lbl">Total employees</div></div>
@@ -40,7 +40,7 @@
                   {% elif e.state == 'holiday' %}<span class="pill pill-grey">Holiday</span>
                   {% elif e.state == 'lop' %}<span class="pill pill-red {{ e.blink }}" title="Loss of Pay leave - {{ e.leave_today.days|floatformat:'-1' }} day(s)">Not in &middot; LOP</span>
                   {% elif e.state == 'leave' %}<span class="pill pill-orange">On leave{% if e.leave_today %} &middot; {{ e.leave_today.leave_type.name }}{% endif %}</span>
-                  {% else %}<span class="pill pill-red {{ e.blink }}">Not in</span>{% endif %}</td>
+                  {% else %}<span class="pill pill-red {{ e.blink }}">Absent</span>{% endif %}</td>
             </tr>
           {% empty %}
             <tr><td colspan="7" class="text-center text-secondary">No employees yet.</td></tr>
@@ -69,7 +69,7 @@
 
   <div class="col-12">
     <div class="panel">
-      <h6 class="mb-3">Today's project updates <span class="text-secondary small">- {{ today|date:"d-M-Y" }}</span></h6>
+      <h6 class="mb-3">Today's project updates <span class="text-secondary small">- <span class="dt">{{ today|date:"d-M-Y" }}</span></span></h6>
       <div class="table-responsive">
         <table class="table fancy-table stack-table align-middle mb-0">
           <thead><tr><th>Employee</th><th>Project</th><th>Completed</th><th>Note</th></tr></thead>

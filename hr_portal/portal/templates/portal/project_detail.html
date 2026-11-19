@@ -9,7 +9,7 @@
 <div class="panel mb-3">
   <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
     <span class="pill {% if project.status == 'inprogress' %}pill-water{% elif project.status == 'completed' %}pill-grey{% else %}pill-orange{% endif %}">{{ project.get_status_display }}</span>
-    <span class="small text-secondary">{{ project.start_date|date:"d-M-Y"|default:"No start date" }} &rarr; {{ project.end_date|date:"d-M-Y"|default:"open" }}</span>
+    <span class="small text-secondary"><span class="dt">{{ project.start_date|date:"d-M-Y"|default:"No start date" }}</span> &rarr; <span class="dt">{{ project.end_date|date:"d-M-Y"|default:"open" }}</span></span>
   </div>
   {% if project.project_code or project.client or project.location or project.client_location %}<div class="d-flex flex-wrap gap-2 mb-2">
     {% if project.project_code %}<span class="pill pill-orange">Code: {{ project.project_code }}</span>{% endif %}
@@ -17,8 +17,11 @@
     {% if project.location %}<span class="pill pill-water">Project location: {{ project.location }}</span>{% endif %}
     {% if project.client_location %}<span class="pill pill-water">Client location: {{ project.client_location }}</span>{% endif %}</div>{% endif %}
   <p class="mb-3 wrap-text">{{ project.description|default:"No details of work added." }}</p>
-  <div class="d-flex justify-content-between small"><span>Completion</span><strong>{{ project.completion }}%</strong></div>
-  <div class="progress mb-3"><div class="progress-bar bar-water" style="width: {{ project.completion }}%"></div></div>
+  <div class="d-flex align-items-center gap-3 mb-3 completion-box">
+    <span class="ring ring-xl {% if project.completion >= 80 %}ring-green{% elif project.completion >= 40 %}ring-water{% else %}ring-orange{% endif %}" style="--p: {{ project.completion }}"><b>{{ project.completion }}%</b></span>
+    <div class="flex-grow-1"><div class="small text-secondary mb-1">Project completion</div>
+      <div class="progress"><div class="progress-bar bar-water" style="width: {{ project.completion }}%"></div></div></div>
+  </div>
   <div class="tiles">
     <div class="tile"><div class="tile-num">{{ m.span_days }}</div><div class="tile-lbl">Working days so far</div></div>
     <div class="tile"><div class="tile-num text-water">{{ m.man_days }}</div><div class="tile-lbl">Man-days worked</div></div>
@@ -30,7 +33,7 @@
 
 {% if can_update %}
 <div class="panel mb-3">
-  <h6 class="mb-3">My update for today <span class="text-secondary small">- {{ today|date:"d-M-Y" }}</span></h6>
+  <h6 class="mb-3">My update for today <span class="text-secondary small">- <span class="dt">{{ today|date:"d-M-Y" }}</span></span></h6>
   <form method="post" action="{% url 'project_update' project.pk %}" class="daily-update">
     {% csrf_token %}
     <div class="du-pct">
@@ -60,10 +63,10 @@
           <td data-label="Location"><span class="pill {% if r.work_mode == 'field' %}pill-orange{% else %}pill-grey{% endif %}">{{ r.work_mode_display }}</span></td>
           <td data-label="Work assigned" class="wrap-text work-cell">{{ r.work_description|default:"-" }}</td>
           <td data-label="Days assigned">{{ r.assigned_days|default_if_none:"-" }}</td>
-          <td data-label="Assigned from">{{ r.start|date:"d-M-Y"|default:"-" }}</td>
+          <td data-label="Assigned from"><span class="dt">{{ r.start|date:"d-M-Y"|default:"-" }}</span></td>
           <td data-label="Days worked"><strong>{{ r.net_days }}</strong></td>
-          <td data-label="Done"><div class="pct-cell"><div class="progress"><div class="progress-bar bar-water" style="width: {{ r.percent }}%"></div></div><span>{{ r.percent }}%</span></div>
-            {% if r.percent_date %}<div class="small text-secondary">{{ r.percent_date|date:"d-M-Y" }}</div>{% endif %}</td>
+          <td data-label="Done"><span class="ring ring-sm {% if r.percent >= 80 %}ring-green{% elif r.percent >= 40 %}ring-water{% else %}ring-orange{% endif %}" style="--p: {{ r.percent }}"><b>{{ r.percent }}%</b></span>
+            {% if r.percent_date %}<div class="small text-secondary"><span class="dt">{{ r.percent_date|date:"d-M-Y" }}</span></div>{% endif %}</td>
         </tr>
       {% empty %}
         <tr><td colspan="8" class="text-center text-secondary">No employees assigned.</td></tr>
@@ -81,7 +84,7 @@
       <tbody>
       {% for u in updates %}
         <tr>
-          <td data-label="Date">{{ u.date|date:"d-M-Y" }}</td>
+          <td data-label="Date"><span class="dt">{{ u.date|date:"d-M-Y" }}</span></td>
           <td data-label="Employee"><strong>{{ u.employee.full_name }}</strong> <span class="emp-id">{{ u.employee.employee_id }}</span></td>
           <td data-label="Done"><span class="pill pill-water">{{ u.percent }}%</span></td>
           <td data-label="Note">{{ u.note|default:"-" }}</td>

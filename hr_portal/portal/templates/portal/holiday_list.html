@@ -15,7 +15,7 @@
 {% comment %}
 {% if is_manager %}
 <div class="panel mb-3 d-flex flex-wrap gap-2 align-items-center">
-  {% if today_holiday %}<span class="pill pill-orange">Today ({{ today|date:"d-M-Y" }}) is a holiday: {{ today_holiday }}</span>{% else %}<span class="small text-secondary">Today ({{ today|date:"d-M-Y" }}) is a working day.</span>{% endif %}
+  {% if today_holiday %}<span class="pill pill-orange">Today (<span class="dt">{{ today|date:"d-M-Y" }}</span>) is a holiday: {{ today_holiday }}</span>{% else %}<span class="small text-secondary">Today (<span class="dt">{{ today|date:"d-M-Y" }}</span>) is a working day.</span>{% endif %}
   {% if today_company_holiday %}
     <form method="post" action="{% url 'holiday_today' %}" class="ms-auto">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="next" value="holiday_list"><button class="btn btn-outline-danger btn-sm">Cancel today's company holiday</button></form>
   {% else %}
@@ -38,7 +38,7 @@
           <tbody>
           {% for h in holidays %}
             <tr>
-              <td data-label="Date">{{ h.date|date:"d-M-Y" }}</td>
+              <td data-label="Date"><span class="dt">{{ h.date|date:"d-M-Y" }}</span></td>
               <td data-label="Day">{{ h.date|date:"l" }}</td>
               <td data-label="Holiday"><strong>{{ h.name }}</strong></td>
               <td data-label="Type"><span class="pill {% if h.kind == 'company' %}pill-orange{% else %}pill-water{% endif %}">{{ h.get_kind_display }}</span></td>
@@ -56,7 +56,7 @@
     <div class="panel h-100">
       <h6 class="mb-3">2nd Saturdays (holiday)</h6>
       <div class="d-flex flex-wrap gap-2">
-        {% for d in second_saturdays %}<span class="pill pill-grey">{{ d|date:"d-M-Y" }}</span>{% endfor %}
+        {% for d in second_saturdays %}<span class="pill pill-grey"><span class="dt">{{ d|date:"d-M-Y" }}</span></span>{% endfor %}
       </div>
       <p class="small text-secondary mt-3 mb-0">Sundays and every 2nd Saturday are off days automatically. Other Saturdays are working days. Off days are not counted in working days, absence, leave or project days.</p>
     </div>

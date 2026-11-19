@@ -330,7 +330,91 @@
     refresh();
   }
 
-  // profile photo: pick a picture, shrink it to 256 x 256 (centre crop) in the browser, then upload
+  // profile photo: pick a picture -> crop it in a round frame (drag to move, slider / wheel / pinch to zoom) -> upload 256 x 256
+  function openCropper(file, done) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onerror = function () { URL.revokeObjectURL(url); alert("This picture could not be read."); };
+    img.onload = function () {
+      var W = 300;                                   // crop frame (CSS px is scaled by the stage size)
+      var ov = document.createElement("div");
+      ov.className = "crop-overlay";
+      ov.innerHTML =
+        '<div class="crop-card" role="dialog" aria-modal="true" aria-label="Crop profile photo">' +
+        '<h6>Crop your photo</h6><div class="crop-hint">Drag to move &middot; use the slider (or mouse wheel) to zoom</div>' +
+        '<div class="crop-stage"><canvas width="' + W * 2 + '" height="' + W * 2 + '"></canvas></div>' +
+        '<div class="crop-zoom"><span>&minus;</span><input type="range" min="100" max="400" value="100" step="1" aria-label="Zoom"><span>+</span></div>' +
+        '<div class="crop-actions"><button type="button" class="btn btn-outline-light" data-crop-cancel>Cancel</button>' +
+        '<button type="button" class="btn btn-primary" data-crop-ok>Save photo</button></div></div>';
+      document.body.appendChild(ov);
+      var stage = ov.querySelector(".crop-stage"), cv = ov.querySelector("canvas"), ctx = cv.getContext("2d"),
+          zoom = ov.querySelector("input[type=range]"), S = cv.width;
+      var base = Math.max(S / img.width, S / img.height);          // scale that just covers the frame
+      var k = 1, cx = img.width / 2, cy = img.height / 2;          // zoom factor, centre of the visible part (image px)
+      function clamp() {
+        var vw = S / (base * k), half = vw / 2;                    // visible size in image px (square)
+        cx = Math.min(Math.max(cx, half), Math.max(half, img.width - half));
+        cy = Math.min(Math.max(cy, half), Math.max(half, img.height - half));
+        if (img.width < vw) { cx = img.width / 2; }
+        if (img.height < vw) { cy = img.height / 2; }
+      }
+      function draw() {
+        clamp();
+        var vw = S / (base * k);
+        ctx.fillStyle = "#0b1b2b"; ctx.fillRect(0, 0, S, S);
+        ctx.drawImage(img, cx - vw / 2, cy - vw / 2, vw, vw, 0, 0, S, S);
+        // dark outside the circle + circle outline
+        ctx.save();
+        ctx.fillStyle = "rgba(5,20,38,.62)";
+        ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.arc(S / 2, S / 2, S / 2 - 8, 0, Math.PI * 2, true); ctx.fill("evenodd");
+        ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      function setZoom(v) { k = Math.min(4, Math.max(1, v)); zoom.value = Math.round(k * 100); draw(); }
+      zoom.addEventListener("input", function () { setZoom(zoom.value / 100); });
+      stage.addEventListener("wheel", function (e) { e.preventDefault(); setZoom(k * (e.deltaY < 0 ? 1.08 : 0.92)); }, { passive: false });
+
+      // drag (mouse / touch / pen) + two-finger pinch through pointer events
+      var pts = {}, last = null, pinch = 0;
+      function dist() { var p = Object.keys(pts).map(function (i) { return pts[i]; }); return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); }
+      stage.addEventListener("pointerdown", function (e) {
+        stage.setPointerCapture(e.pointerId); pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+        last = { x: e.clientX, y: e.clientY }; stage.classList.add("drag");
+        if (Object.keys(pts).length === 2) { pinch = dist(); }
+      });
+      stage.addEventListener("pointermove", function (e) {
+        if (!pts[e.pointerId]) { return; }
+        pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+        if (Object.keys(pts).length === 2) {
+          var d = dist(); if (pinch) { setZoom(k * d / pinch); } pinch = d; return;
+        }
+        var r = stage.getBoundingClientRect(), perPx = (S / (base * k)) / r.width;   // image px per screen px
+        cx -= (e.clientX - last.x) * perPx; cy -= (e.clientY - last.y) * perPx;
+        last = { x: e.clientX, y: e.clientY }; draw();
+      });
+      function up(e) { delete pts[e.pointerId]; pinch = 0; last = null; if (!Object.keys(pts).length) { stage.classList.remove("drag"); } }
+      stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+
+      function close() { document.removeEventListener("keydown", onKey); ov.remove(); URL.revokeObjectURL(url); }
+      function onKey(e) { if (e.key === "Escape") { close(); } }
+      document.addEventListener("keydown", onKey);
+      ov.addEventListener("click", function (e) { if (e.target === ov) { close(); } });
+      ov.querySelector("[data-crop-cancel]").addEventListener("click", close);
+      ov.querySelector("[data-crop-ok]").addEventListener("click", function () {
+        clamp();
+        var out = document.createElement("canvas"), size = 256, vw = S / (base * k);
+        out.width = out.height = size;
+        var o = out.getContext("2d");
+        o.fillStyle = "#fff"; o.fillRect(0, 0, size, size);
+        o.drawImage(img, cx - vw / 2, cy - vw / 2, vw, vw, 0, 0, size, size);   // square; shown round by CSS
+        var data = out.toDataURL("image/jpeg", 0.88);
+        close(); done(data);
+      });
+      draw();
+    };
+    img.src = url;
+  }
+
   function initPhotoUpload(root) {
     all("[data-photo-input]", root).forEach(function (input) {
       if (input._ph) { return; }
@@ -338,21 +422,41 @@
       input.addEventListener("change", function () {
         var f = input.files && input.files[0];
         if (!f) { return; }
-        if (!/^image\//.test(f.type)) { alert("Please choose a picture (JPG, PNG or WEBP)."); return; }
-        var img = new Image(), url = URL.createObjectURL(f);
-        img.onload = function () {
-          var size = 256, c = document.createElement("canvas");
-          c.width = c.height = size;
-          var s = Math.min(img.width, img.height);
-          c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+        if (!/^image\//.test(f.type)) { alert("Please choose a picture (JPG, PNG or WEBP)."); input.value = ""; return; }
+        openCropper(f, function (dataUrl) {
           var form = input.closest("form");
-          form.querySelector("[name=photo_data]").value = c.toDataURL("image/jpeg", 0.85);
-          URL.revokeObjectURL(url);
+          form.querySelector("[name=photo_data]").value = dataUrl;
+          input.value = "";
           if (form.requestSubmit) { form.requestSubmit(); } else { form.submit(); }
-        };
-        img.onerror = function () { alert("This picture could not be read."); };
-        img.src = url;
+        });
+        input.value = "";
       });
+    });
+  }
+
+  // email / phone: NOT compulsory, but when something is typed it must look right (live hint, server checks again)
+  function initContactCheck(root) {
+    var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    function ok(el) {
+      var v = (el.value || "").trim();
+      if (!v) { return ""; }
+      if (el.type === "email" || /email/i.test(el.name)) { return EMAIL.test(v) ? "" : "Enter a valid mail id, e.g. name@company.com"; }
+      var c = v.replace(/[\s\-()]/g, ""), d = c.charAt(0) === "+" ? c.slice(1) : c;
+      return (/^\d+$/.test(d) && d.length >= 10 && d.length <= 13) ? "" : "Enter a valid number, e.g. 9876543210";
+    }
+    all("input[name=email], input[name$=phone], input[name$=phone2], input[name$=phone3]", root).forEach(function (el) {
+      if (el._cc) { return; }
+      el._cc = true;
+      if (/phone/.test(el.name)) { el.setAttribute("inputmode", "tel"); el.setAttribute("autocomplete", "tel"); }
+      var note = document.createElement("div");
+      note.className = "field-error-live"; note.hidden = true;
+      el.parentNode.insertBefore(note, el.nextSibling);
+      var run = function () {
+        var m = ok(el);
+        note.textContent = m; note.hidden = !m; el.classList.toggle("is-invalid", !!m);
+      };
+      el.addEventListener("blur", run);
+      el.addEventListener("input", function () { if (el.classList.contains("is-invalid")) { run(); } });
     });
   }
 
@@ -642,6 +746,7 @@
     safely(initMemberPicker, root);
     safely(initWordLimit, root);
     safely(initPhotoUpload, root);
+    safely(initContactCheck, root);
     safely(initBulkSelect, root);
     safely(initWhatsApp, root);
     safely(initReveal, root);

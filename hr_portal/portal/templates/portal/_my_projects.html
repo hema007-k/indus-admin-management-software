@@ -6,7 +6,7 @@
     {% for p in plist %}
       <tr>
         <td data-label="Project"><div><a class="name-link" href="{% url 'project_detail' p.pk %}">{{ p.name }}</a>
-          <div class="small text-secondary">{{ p.start_date|date:"d-M-Y"|default:"-" }} &rarr; {{ p.end_date|date:"d-M-Y"|default:"open" }} &middot; {{ p.employees.all|length }} member(s)</div></div></td>
+          <div class="small text-secondary"><span class="dt">{{ p.start_date|date:"d-M-Y"|default:"-" }}</span> &rarr; <span class="dt">{{ p.end_date|date:"d-M-Y"|default:"open" }}</span> &middot; {{ p.employees.all|length }} member(s)</div></div></td>
         <td data-label="My work" class="wrap-text work-cell">{{ p.mine.work_description|default:"-" }}</td>
         <td data-label="Days assigned">{{ p.mine.assigned_days|default_if_none:"-" }}</td>
         <td data-label="Location"><span class="pill {% if p.my_mode == 'field' %}pill-orange{% else %}pill-grey{% endif %}">{{ p.my_mode_display }}</span></td>

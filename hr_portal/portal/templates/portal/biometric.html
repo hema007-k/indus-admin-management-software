@@ -21,7 +21,7 @@
   <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
     <h6 class="mb-0 me-auto">{{ d.name }}{% if d.location %} <span class="text-secondary small">&middot; {{ d.location }}</span>{% endif %}</h6>
     <span class="pill {% if d.is_active %}pill-water{% else %}pill-grey{% endif %}">{% if d.is_active %}ON{% else %}OFF{% endif %}</span>
-    <span class="small text-secondary">Last punch received: {% if d.last_seen %}{{ d.last_seen|date:"d-M-Y h:i A" }}{% else %}never{% endif %}</span>
+    <span class="small text-secondary">Last punch received: {% if d.last_seen %}<span class="dt">{{ d.last_seen|date:"d-M-Y h:i A" }}</span>{% else %}never{% endif %}</span>
   </div>
   <div class="row g-2 small">
     <div class="col-12"><span class="text-secondary">Option 1 &middot; JSON push</span> &mdash; POST <code class="wrap-text">{{ base_url }}{% url 'biometric_punch' %}</code></div>
@@ -47,7 +47,7 @@
       <tbody>
       {% for p in punches %}
         <tr>
-          <td data-label="Time">{{ p.punched_at|date:"d-M-Y h:i A" }}</td>
+          <td data-label="Time"><span class="dt">{{ p.punched_at|date:"d-M-Y h:i A" }}</span></td>
           <td data-label="User ID"><span class="emp-id">{{ p.device_user_id }}</span></td>
           <td data-label="Employee">{% if p.employee %}<span class="name-nowrap">{{ p.employee.full_name }}</span>{% else %}<span class="text-secondary">--</span>{% endif %}</td>
           <td data-label="Machine">{{ p.device.name|default:"-" }}</td>

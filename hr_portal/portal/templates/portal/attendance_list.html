@@ -36,7 +36,7 @@
       </tbody>
     </table>
   </div>
-  <p class="small text-secondary mt-3 mb-0"><strong>Working = Present + Leave + Absent + Today.</strong> Today is not counted as absent until the day ends (shown as "Not in yet"), so nobody is lost from the total. Present can be higher when somebody worked on a holiday.</p>
+  <!-- <p class="small text-secondary mt-3 mb-0"><strong>Working = Present + Leave + Absent + Today.</strong> Today is not counted as absent until the day ends (shown as "Not in yet"), so nobody is lost from the total. Present can be higher when somebody worked on a holiday.</p> -->
   {% include "portal/_pager.html" with pg=page_obj qs=pager_qs %}
 </div>
 
@@ -48,7 +48,7 @@
       <tbody>
       {% for a in records %}
         <tr>
-          <td data-label="Date">{{ a.date|date:"d-M-Y (D)" }}</td>
+          <td data-label="Date"><span class="dt">{{ a.date|date:"d-M-Y (D)" }}</span></td>
           <td data-label="Employee"><div><strong>{{ a.employee.full_name }}</strong> <span class="emp-id">{{ a.employee.employee_id }}</span></div></td>
           <td data-label="In Time">{% if a.in_time %}<span class="time-pill in">{{ a.in_time|time:"h:i A" }}</span>{% else %}--{% endif %}</td>
           <td data-label="Out Time">{% if a.out_time %}<span class="time-pill out">{{ a.out_time|time:"h:i A" }}</span>{% else %}--{% endif %}</td>

@@ -1018,13 +1018,23 @@ class V9FeatureTests(TestCase):
         data.update(extra)
         return self.client.post(reverse("employee_create"), data)
 
-    def test_v14_only_five_fields_are_compulsory(self):
+    def test_v14_only_two_fields_are_compulsory(self):
         self.login("hr", "hr12345")
         r = self.client.post(reverse("employee_create"), {"username": "x", "password": "pass12345", "status": "active", "role": "employee"})
-        for msg in ("Enter the employee ID", "Enter the name", "Enter the contact number", "Enter the mail id", "Select the blood group"):
+        for msg in ("Enter the employee ID", "Enter the name"):
             self.assertContains(r, msg, status_code=200)
+        self.assertNotContains(r, "Select the blood group")
+        self.assertNotContains(r, "Enter the contact number")
+        self.assertNotContains(r, "Enter the mail id")
         r = self._employee_post()                                  # nothing else is needed
         self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["form"].errors)
+
+    def test_v17_phone_and_email_are_optional_but_checked_when_given(self):
+        self.login("hr", "hr12345")
+        r = self._employee_post(username="opt1", employee_id="EMP960", phone="", email="", blood_group="")
+        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["form"].errors)
+        self.assertContains(self._employee_post(username="opt2", employee_id="EMP961", phone="12345"), "valid number")
+        self.assertContains(self._employee_post(username="opt3", employee_id="EMP962", email="not-an-email"), "valid mail id")
 
     def test_v14_new_personal_details_are_saved_and_checked(self):
         self.login("hr", "hr12345")

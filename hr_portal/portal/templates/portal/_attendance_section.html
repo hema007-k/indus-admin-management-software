@@ -20,7 +20,7 @@
 <div class="progress mb-3" role="progressbar" aria-valuenow="{{ summary.percent }}" aria-valuemin="0" aria-valuemax="100">
   <div class="progress-bar bar-water" style="width: {{ summary.percent }}%"></div>
 </div>
-<p class="small text-secondary mb-3">Working days exclude Sundays, 2nd Saturdays and government / company holidays. Worked out automatically: <strong>Working days = Present + Leave + Absent{% if summary.pending %} + Today (not in yet){% endif %}</strong>. Today is counted as absent only after the day ends.</p>
+<!-- <p class="small text-secondary mb-3">Working days exclude Sundays, 2nd Saturdays and government / company holidays. Worked out automatically: <strong>Working days = Present + Leave + Absent{% if summary.pending %} + Today (not in yet){% endif %}</strong>. Today is counted as absent only after the day ends.</p> -->
 
 {% if period.mode == "year" %}
   <div class="table-responsive">
@@ -48,7 +48,7 @@
       <tbody>
       {% for r in history %}
         <tr class="{% if r.status == 'Holiday' %}row-muted{% endif %}">
-          <td data-label="Date">{{ r.date|date:"d-M-Y" }}{% if r.label %} <span class="pill pill-water ms-1">{{ r.label }}</span>{% endif %}{% if r.holiday_name %}<div class="small text-secondary">{{ r.holiday_name }}</div>{% endif %}</td>
+          <td data-label="Date"><span class="dt">{{ r.date|date:"d-M-Y" }}</span>{% if r.label %} <span class="pill pill-water ms-1">{{ r.label }}</span>{% endif %}{% if r.holiday_name %}<div class="small text-secondary">{{ r.holiday_name }}</div>{% endif %}</td>
           <td data-label="Day">{{ r.date|date:"D" }}</td>
           <td data-label="In Time">{% if r.in_time %}<span class="time-pill in">{{ r.in_time|time:"h:i A" }}</span>{% else %}<span class="text-secondary">--</span>{% endif %}</td>
           <td data-label="Out Time">{% if r.out_time %}<span class="time-pill out">{{ r.out_time|time:"h:i A" }}</span>{% else %}<span class="text-secondary">--</span>{% endif %}</td>

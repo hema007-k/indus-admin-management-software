@@ -68,8 +68,8 @@
         <tr>
           {% if manage %}<td data-label="Employee"><div><strong>{{ l.employee.full_name }}</strong>{% if l.employee.show_code %}<div class="small text-secondary">{{ l.employee.employee_id }}</div>{% endif %}</div></td>{% endif %}
           <td data-label="Leave type">{{ l.leave_type.name }}{% if l.leave_type.is_lop %} <span class="pill pill-red">LOP</span>{% endif %}</td>
-          <td data-label="From">{{ l.start_date|date:"d-M-Y" }}</td>
-          <td data-label="To">{{ l.end_date|date:"d-M-Y" }}</td>
+          <td data-label="From"><span class="dt">{{ l.start_date|date:"d-M-Y" }}</span></td>
+          <td data-label="To"><span class="dt">{{ l.end_date|date:"d-M-Y" }}</span></td>
           <td data-label="Days"><strong>{{ l.days|floatformat:"-1" }}</strong>{% if l.half_day %} <span class="small text-secondary">(half)</span>{% endif %}</td>
           <td data-label="Reason">{{ l.reason|default:"-" }}
             {% if l.transfer %}<div class="small mt-1"><span class="pill pill-water">Permissions &rarr; {{ l.transfer.to_employee.full_name }}</span>
