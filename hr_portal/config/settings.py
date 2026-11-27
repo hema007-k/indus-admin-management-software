@@ -48,7 +48,12 @@ ALLOWED_HOSTS = [
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
     if host.strip()
 ]
-
+# ALLOWED_HOSTS = [
+#     'localhost',
+#     '127.0.0.1',
+#     '192.168.0.109',
+#     '192.168.0.103',
+# ]
 COMPANY_NAME = os.environ.get(
     "COMPANY_NAME",
     "Indomer Coastal Hydraulics (P) Ltd",
@@ -152,6 +157,11 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 
 if DATABASE_URL:
+    # # SSL is required for Neon, but not for local PostgreSQL.
+    # IS_LOCAL_DATABASE = (
+    #     "localhost" in DATABASE_URL.lower()
+    #     or "127.0.0.1" in DATABASE_URL.lower()
+    # )
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
