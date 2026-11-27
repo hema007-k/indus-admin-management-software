@@ -1,6 +1,19 @@
 {% extends base_template|default:"portal/base.html" %}
 {% block title %}Permissions{% endblock %}
 {% block content %}
+<div class="panel mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-3">
+    <div class="me-auto">
+      <h6 class="mb-1">Company Attendance Start Date</h6>
+      <div class="small text-secondary">Attendance is calculated from this date, or from an employee's later Joining Date. Earlier dates show No Attendance Record.</div>
+    </div>
+    <form method="post" action="{% url 'attendance_policy_update' %}" class="d-flex flex-wrap align-items-end gap-2">
+      {% csrf_token %}
+      <div><label class="form-label small mb-1" for="attendance-start-date">Start date</label><input class="form-control" type="date" id="attendance-start-date" name="attendance_start_date" value="{{ attendance_policy.start_date|date:'Y-m-d' }}" required></div>
+      <button class="btn btn-primary" type="submit">Save start date</button>
+    </form>
+  </div>
+</div>
 <div class="toolbar d-flex flex-wrap gap-2 align-items-center mb-3">
   <h5 class="page-title mb-0 me-auto">Permissions <span class="text-secondary fs-6">({{ people|length }})</span></h5>
   <input class="form-control perm-search" type="search" placeholder="Search name, ID, designation..." aria-label="Search people" data-live-filter="perm-matrix" autocomplete="off">
@@ -35,8 +48,14 @@
                   <div class="small text-secondary">{{ e.employee_id }} &middot; {{ e.designation.name|default:"-" }}</div></div></div>
             </td>
             {% if e.full_access %}
-              <td colspan="9" class="pm-full"><span class="pill pill-water"><svg class="ico" width="13" height="13"><use href="#i-lock"/></svg> {{ e.get_role_display }} - full access to everything</span></td>
+              <td colspan="10" class="pm-full"><span class="pill pill-water"><svg class="ico" width="13" height="13"><use href="#i-lock"/></svg> {{ e.get_role_display }} - full access to everything</span></td>
               <td class="pm-quick"></td>
+            {% elif e.is_hr_row %}
+              <input type="hidden" name="emp_ids" value="{{ e.pk }}">
+              {% for field, label, on in e.flags %}
+                <td>{% if field == "can_edit_attendance_times" %}<input type="checkbox" name="p_{{ e.pk }}_{{ field }}" value="1" data-perm="{{ field }}"{% if on %} checked{% endif %} aria-label="{{ e.full_name }} - {{ label }}">{% else %}<span class="small text-secondary" title="HR role access">Full</span>{% endif %}</td>
+              {% endfor %}
+              <td class="pm-quick"><span class="small text-secondary">HR</span></td>
             {% else %}
               <input type="hidden" name="emp_ids" value="{{ e.pk }}">
               {% for field, label, on in e.flags %}
@@ -46,7 +65,7 @@
             {% endif %}
           </tr>
         {% empty %}
-          <tr><td colspan="11" class="text-center text-secondary">No employees yet.</td></tr>
+          <tr><td colspan="12" class="text-center text-secondary">No employees yet.</td></tr>
         {% endfor %}
         </tbody>
       </table>

@@ -24,7 +24,7 @@
       {% for g in dept_groups %}
         <tr class="dept-row" data-search="{{ g.name }}">
           <td colspan="9">
-            <div class="dept-head"><strong>{{ g.name }}</strong><span class="small text-secondary">{{ g.count }} employee{{ g.count|pluralize }}</span>
+            <div class="dept-head"><strong>{{ g.name }}</strong><span class="small text-secondary">{{ g.count }} employee{{ g.count|pluralize }}</span>{% if g.percent is not None %}<span class="pill pill-water">Department attendance {{ g.percent }}%</span>{% else %}<span class="small text-secondary">No Attendance Record</span>{% endif %}
               </div>
           </td>
         </tr>
@@ -41,7 +41,7 @@
           <td class="hide-sm">{{ e.department.name|default:"-" }}</td>
           <td class="hide-sm">{{ e.team.name|default:"-" }}</td>
           
-          <td class="text-center" data-label="Attendance"><span class="ring" style="--p: {{ e.month_percent }}" title="{{ e.month_percent }}% attendance this month"><b>{{ e.month_percent }}%</b></span></td>
+          <td class="text-center" data-label="Attendance">{% if e.month_percent is not None %}<span class="ring" style="--p: {{ e.month_percent }}" title="{{ e.month_percent }}% attendance this month"><b>{{ e.month_percent }}%</b></span>{% else %}<span class="small text-secondary">No Attendance Record</span>{% endif %}</td>
           <td class="hide-xs"><span class="pill {% if e.status == 'active' %}pill-water{% else %}pill-grey{% endif %}">{{ e.get_status_display }}</span></td>
           <td class="text-end text-nowrap">
             <a class="icon-btn" href="{% url 'employee_detail' e.pk %}" title="View" aria-label="View">

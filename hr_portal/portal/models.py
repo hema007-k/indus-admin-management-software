@@ -1,4 +1,5 @@
 import re
+from datetime import date
 from decimal import Decimal
 
 from django.conf import settings
@@ -97,7 +98,8 @@ class Employee(models.Model):
     can_create_projects = models.BooleanField(default=False, help_text="Create new projects and give them their first members")
     can_edit_projects = models.BooleanField(default=False, help_text="Edit / delete projects and change their members")
     can_manage_leave = models.BooleanField(default=False, help_text="Approve / reject leave (people choose who to send their leave request to)")
-    can_manage_attendance = models.BooleanField(default=False, help_text="Add / edit attendance records")
+    can_manage_attendance = models.BooleanField(default=False, help_text="Add / manage attendance records")
+    can_edit_attendance_times = models.BooleanField(default=False, help_text="Edit employees' In Time and Out Time only")
     can_manage_groups = models.BooleanField(default=False, help_text="Create / edit / delete chat groups")
     photo_updated = models.DateTimeField(null=True, blank=True, editable=False)   # set when a profile photo exists
     phone = models.CharField("Contact number", max_length=20, blank=True)
@@ -209,8 +211,29 @@ class Attendance(models.Model):
     def location_label(self):
         return location_label(self.work_mode, self.field_type)
 
+    @property
+    def is_half_day(self):
+        return bool(self.in_time and (self.in_time.hour > 13 or (self.in_time.hour == 13 and self.in_time.minute > 0)))
+
     def __str__(self):
         return f"{self.employee.employee_id} {self.date}"
+
+
+class AttendancePolicy(models.Model):
+    """One company-wide start date for attendance calculations. HR/Admin can change it."""
+    start_date = models.DateField(default=date(2026, 12, 1), verbose_name="Attendance start date")
+
+    class Meta:
+        verbose_name = "Attendance policy"
+        verbose_name_plural = "Attendance policy"
+
+    def __str__(self):
+        return f"Attendance starts from {self.start_date:%d-%b-%Y}"
+
+    @classmethod
+    def current(cls):
+        obj, _ = cls.objects.get_or_create(pk=1, defaults={"start_date": date(2026, 12, 1)})
+        return obj
 
 
 class Project(models.Model):

@@ -29,7 +29,7 @@
       {% if emp.blood_group %}<span class="pill pill-red ms-1">Blood {{ emp.blood_group }}</span>{% endif %}
     </div>
     <div class="status-today">
-      <span class="status-dot {% if record %}dot-present{% else %}dot-absent dot-blink{% endif %}"><i></i> {% if record %}Present today{% else %}Today Absent{% endif %}</span>
+      <span class="status-dot {% if record %}dot-present{% else %}dot-absent dot-blink{% endif %}"><i></i> {% if record.is_half_day %}Half Day{% elif record %}Present today{% else %}Today Absent{% endif %}</span>
     </div>
   </div>
   <ul class="nav nav-pills detail-tabs mt-3">
@@ -49,8 +49,8 @@
         <div class="col-sm-6 col-md-4"><div class="k">Designation</div><div>{{ emp.designation.name|default:"-" }}</div></div>
         <div class="col-sm-6 col-md-4"><div class="k">Department</div><div>{{ emp.department.name|default:"-" }}</div></div>
         <div class="col-sm-6 col-md-4"><div class="k">Team</div><div>{{ emp.team.name|default:"-" }}</div></div>
-        <div class="col-sm-6 col-md-4"><div class="k">Joining Date</div><div><span class="dt">{{ emp.joining_date|date:"d-M-Y"|default:"-" }}</span></div></div>
-        <div class="col-sm-6 col-md-4"><div class="k">Date of Birth</div><div><span class="dt">{{ emp.date_of_birth|date:"d-M-Y"|default:"-" }}</span></div></div>
+        <div class="col-sm-6 col-md-4"><div class="k">Joining Date</div><div>{{ emp.joining_date|date:"d-M-Y"|default:"-" }}</div></div>
+        <div class="col-sm-6 col-md-4"><div class="k">Date of Birth</div><div>{{ emp.date_of_birth|date:"d-M-Y"|default:"-" }}</div></div>
         <div class="col-sm-6 col-md-4"><div class="k">Blood Group</div><div>{{ emp.blood_group|default:"-" }}</div></div>
         <div class="col-sm-6 col-md-4"><div class="k">Email</div><div>{{ emp.user.email|default:"-" }}</div></div>
         <div class="col-sm-6 col-md-4"><div class="k">WhatsApp / Phone</div><div>{{ emp.phone|default:"-" }}</div></div>

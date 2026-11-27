@@ -43,12 +43,17 @@ SECRET_KEY = os.environ.get(
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
+# ALLOWED_HOSTS = [
+#     "localhost",
+#     "127.0.0.1",
+#     "192.168.0.109",
+# ]
 ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
-    if host.strip()
+    'localhost',
+    '127.0.0.1',
+    '192.168.0.109',
+    '192.168.0.103',
 ]
-
 COMPANY_NAME = os.environ.get(
     "COMPANY_NAME",
     "Indomer Coastal Hydraulics (P) Ltd",
@@ -149,15 +154,22 @@ WSGI_APPLICATION = "config.wsgi.application"
 # 3. SQLite (default)
 # --------------------------------------------------
 
+
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 
 if DATABASE_URL:
+    # SSL is required for Neon, but not for local PostgreSQL.
+    IS_LOCAL_DATABASE = (
+        "localhost" in DATABASE_URL.lower()
+        or "127.0.0.1" in DATABASE_URL.lower()
+    )
+
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
-            conn_health_checks=True,   # a connection that went stale while Neon was asleep is replaced, not an error
-            ssl_require=True,
+            conn_health_checks=True,
+            ssl_require=not IS_LOCAL_DATABASE,
         )
     }
 

@@ -28,6 +28,7 @@ urlpatterns = [
     path("employees/<int:pk>/photo/save/", views.employee_photo_save, name="employee_photo_save"),
     path("employees/<int:pk>/delete/", views.employee_delete, name="employee_delete"),
     path("permissions/", views.permissions_manage, name="permissions"),
+    path("permissions/attendance-start-date/", views.attendance_policy_update, name="attendance_policy_update"),
     path("organization/", views.organization, name="organization"),
     path("departments/add/", views.department_create, name="department_create"),
     path("departments/<int:pk>/edit/", views.department_edit, name="department_edit"),

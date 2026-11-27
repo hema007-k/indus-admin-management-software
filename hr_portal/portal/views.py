@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Count, ProtectedError, Q
+from django.db.models import Count, F, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -17,12 +17,12 @@ from django.http import Http404, HttpResponse
 
 from . import notifications, services
 from .forms import (
-    AttendanceForm, DepartmentForm, DesignationForm, EmployeeForm, SelfProfileForm,
+    AttendanceForm, AttendanceTimeEditForm, DepartmentForm, DesignationForm, EmployeeForm, SelfProfileForm,
     GroupForm, HolidayForm, LeaveForm, LeaveTypeForm, PermissionTransferForm, PortalLoginForm, ProjectForm,
     ProjectMembersForm, TeamForm,
 )
 from .models import (
-    Attendance, Department, Designation, Employee, EmployeePhoto, GroupMessage, Holiday, LeaveRequest, LeaveType, Notification,
+    Attendance, AttendancePolicy, Department, Designation, Employee, EmployeePhoto, GroupMessage, Holiday, LeaveRequest, LeaveType, Notification,
     PermissionTransfer, Project, ProjectUpdate, Team, Group, BiometricDevice, BiometricPunch,
 )
 
@@ -229,27 +229,35 @@ def clock_out(request):
 PERM_COLUMNS = (
     ("employees", "Employees", (("can_view_employees", "View"), ("can_create_employees", "Create"), ("can_edit_employees", "Edit"))),
     ("projects", "Projects", (("can_view_projects", "View"), ("can_create_projects", "Create"), ("can_edit_projects", "Edit"))),
-    ("other", "Other", (("can_manage_leave", "Approve leave"), ("can_manage_attendance", "Attendance"), ("can_manage_groups", "Chat groups"))),
+    ("other", "Other", (("can_manage_leave", "Approve leave"), ("can_manage_attendance", "Attendance"), ("can_edit_attendance_times", "Edit In/Out Time"), ("can_manage_groups", "Chat groups"))),
 )
 PERM_FLAGS = [f for _k, _t, cols in PERM_COLUMNS for f, _l in cols]
 
 
 @manager_required
 def permissions_manage(request):
-    """One table: every person, one tick box per permission. Admin / HR roles always have everything (locked)."""
+    """Per-person permission matrix. Admin is unrestricted; HR can be granted In/Out time editing separately."""
     people = list(services.order_staff(
         Employee.objects.select_related("user", "designation", "department")))
     # Super Admin first, then HR, then everybody else in the usual list order
     people.sort(key=lambda e: {Employee.ROLE_ADMIN: 0, Employee.ROLE_HR: 1}.get(e.role, 2))
-    editable = [e for e in people if e.role == Employee.ROLE_EMPLOYEE]
+    editable = [e for e in people if e.role in (Employee.ROLE_EMPLOYEE, Employee.ROLE_HR)]
     if request.method == "POST":
         sent = {int(x) for x in request.POST.getlist("emp_ids") if x.isdigit()}
         changed = 0
         for e in editable:
             if e.pk not in sent:
                 continue
+            if e.role == Employee.ROLE_HR:
+                # HR permissions are otherwise role-based; only this sensitive action is individually granted.
+                value = request.POST.get(f"p_{e.pk}_can_edit_attendance_times") == "1"
+                if e.can_edit_attendance_times != value:
+                    e.can_edit_attendance_times = value
+                    e.save(update_fields=["can_edit_attendance_times"])
+                    changed += 1
+                continue
             new = {f: request.POST.get(f"p_{e.pk}_{f}") == "1" for f in PERM_FLAGS}
-            for area in ("employees", "projects"):          # Create / Edit always include View
+            for area in ("employees", "projects"):
                 if new[f"can_create_{area}"] or new[f"can_edit_{area}"]:
                     new[f"can_view_{area}"] = True
             if any(getattr(e, f) != v for f, v in new.items()):
@@ -263,11 +271,30 @@ def permissions_manage(request):
             messages.info(request, "No permission was changed.")
         return redirect("permissions")
     for e in people:
-        e.full_access = e.role != Employee.ROLE_EMPLOYEE
+        e.full_access = e.role == Employee.ROLE_ADMIN
+        e.is_hr_row = e.role == Employee.ROLE_HR
         e.flags = [(f, label, getattr(e, f)) for _k, _t, cols in PERM_COLUMNS for f, label in cols]
     return render(request, "portal/permissions.html", {
         "people": people, "columns": PERM_COLUMNS, "editable_count": len(editable),
+        "attendance_policy": AttendancePolicy.current(),
     })
+
+
+@manager_required
+@require_POST
+def attendance_policy_update(request):
+    """Set the one company-wide attendance calculation start date."""
+    raw = (request.POST.get("attendance_start_date") or "").strip()
+    try:
+        start_date = date.fromisoformat(raw)
+    except (TypeError, ValueError):
+        messages.error(request, "Choose a valid attendance start date.")
+        return redirect("permissions")
+    policy = AttendancePolicy.current()
+    policy.start_date = start_date
+    policy.save(update_fields=["start_date"])
+    messages.success(request, f"Attendance calculations will start from {start_date:%d-%b-%Y} (or the employee's later joining date).")
+    return redirect("permissions")
 
 
 # ---------------------------------------------------------------- employees
@@ -289,17 +316,18 @@ def employee_list(request):
     percents = services.month_percent_map(employees)
     groups = {}
     for e in employees:
-        e.month_percent = percents.get(e.pk, 0)
+        e.month_percent = percents.get(e.pk)
         groups.setdefault(e.department_id, {"name": e.department.name if e.department_id else "No department", "rows": []})["rows"].append(e)
     dept_rows = []
     for g in groups.values():
-        g["rows"].sort(key=lambda e: -e.month_percent)          # stable: ties keep the priority / A-Z order
+        g["rows"].sort(key=lambda e: -(e.month_percent or 0))  # stable: ties keep the priority / A-Z order
         active = [e for e in g["rows"] if e.status == Employee.STATUS_ACTIVE] or g["rows"]
-        g["percent"] = round(sum(e.month_percent for e in active) / len(active)) if active else 0
+        eligible = [e.month_percent for e in active if e.month_percent is not None]
+        g["percent"] = round(sum(eligible) / len(eligible)) if eligible else None
         g["count"] = len(g["rows"])
         dept_rows.append(g)
     # best department first (Software 100% on top, Directors 8% at the bottom); "No department" always last
-    dept_rows.sort(key=lambda g: (g["name"] == "No department", -g["percent"], g["name"].lower()))
+    dept_rows.sort(key=lambda g: (g["name"] == "No department", -(g["percent"] or 0), g["name"].lower()))
     return render(request, "portal/employee_list.html", {
         "dept_groups": dept_rows, "total": len(employees), "q": q,
         "month_label": timezone.localdate().strftime("%B %Y"),
@@ -617,11 +645,14 @@ def project_list(request):
     period = _period(request)
     filtered = False
     if manage:
-        projects = _project_scope(request).prefetch_related("employees__user", "assignments", "updates")
+        projects = _project_scope(request).prefetch_related(
+            "employees__user", "assignments__employee__user", "assignments__employee__designation", "updates")
         q = request.GET.get("q", "").strip()
         if q:
-            projects = projects.filter(Q(name__icontains=q) | Q(employees__user__first_name__icontains=q)
-                                       | Q(employees__employee_id__icontains=q)).distinct()
+            projects = projects.filter(
+                Q(name__icontains=q) | Q(assignments__employee__user__first_name__icontains=q)
+                | Q(assignments__employee__user__last_name__icontains=q)
+                | Q(assignments__employee__employee_id__icontains=q)).distinct()
         status = request.GET.get("status", "")
         if status in dict(Project.STATUS_CHOICES):
             projects = projects.filter(status=status)
@@ -633,7 +664,7 @@ def project_list(request):
             )
         page, pqs = paginate(request, projects, per=30)
         projects = list(page)
-        leave_map = services.load_leave_ranges({e.pk for p in projects for e in p.employees.all()})
+        leave_map = services.load_leave_ranges({a.employee_id for p in projects for a in p.assignments.all()})
         for p in projects:
             p.metrics = services.project_metrics(p, leave_map)
     return render(request, "portal/project_list.html", {
@@ -1037,7 +1068,7 @@ def group_detail(request, pk):
 
 
 # ---------------------------------------------------------------- attendance (HR / designation based)
-@perm_required("attendance")
+@perm_required("attendance", "attendance_times_edit")
 def attendance_list(request):
     today = timezone.localdate()
     period = _period(request)
@@ -1056,11 +1087,15 @@ def attendance_list(request):
         s_["employee"] = e
         summary_rows.append(s_)
     records = Attendance.objects.select_related("employee__user").filter(
-        date__range=(period["start"], period["end"]), employee_id__in=emps.values("pk"))
+        date__range=(period["start"], period["end"]), date__gte=services.attendance_company_start_date(),
+        employee_id__in=emps.values("pk"),
+    ).filter(Q(employee__joining_date__isnull=True) | Q(date__gte=F("employee__joining_date")))
     rpage, rqs = paginate(request, records, per=50, param="rpage")
     return render(request, "portal/attendance_list.html", {
         "period": period, "q": q, "summary_rows": summary_rows, "records": rpage, "rpage_obj": rpage, "rpager_qs": rqs,
         "page_obj": page, "pager_qs": qs,
+        "can_edit_attendance_times": services.can(request.user, "attendance_times_edit"),
+        "can_add_attendance": services.can(request.user, "attendance"),
     })
 
 
@@ -1070,11 +1105,12 @@ def attendance_create(request):
     return redirect("attendance_list") if obj else resp
 
 
-@perm_required("attendance")
+@perm_required("attendance_times_edit")
 def attendance_edit(request, pk):
-    rec = get_object_or_404(Attendance, pk=pk)
-    obj, resp = _save_form(request, AttendanceForm, f"Edit Attendance - {rec.employee.employee_id} {rec.date:%d-%b-%Y}",
-                           "attendance_list", rec, "Attendance updated.")
+    rec = get_object_or_404(Attendance.objects.select_related("employee"), pk=pk)
+    obj, resp = _save_form(request, AttendanceTimeEditForm,
+                           f"Edit In / Out Time - {rec.employee.employee_id} {rec.date:%d-%b-%Y}",
+                           "attendance_list", rec, "Attendance times updated.")
     return redirect("attendance_list") if obj else resp
 
 
