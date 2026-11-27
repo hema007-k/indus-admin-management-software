@@ -1,7 +1,7 @@
 {% extends base_template|default:"portal/base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<h5 class="page-title">My Dashboard <span class="text-secondary fs-6">&middot; <span class="dt">{{ today|date:"l, d-M-Y" }}</span></span></h5>
+<h5 class="page-title">My Dashboard <span class="text-secondary fs-6">&middot; {{ today|date:"l, d-M-Y" }}</span></h5>
 {% if holiday_today %}<div class="alert alert-info py-2">Today is a holiday: <strong>{{ holiday_today }}</strong>.</div>{% endif %}
 
 {% if not employee %}
@@ -28,7 +28,7 @@
     <div class="panel h-100">
       <div class="d-flex gap-3 mb-2">
         <span class="status-dot {% if not record %}dot-absent dot-blink{% endif %}"><i></i> Absent</span>
-        <span class="status-dot {% if record %}dot-present{% endif %}"><i></i> Present</span>
+        <span class="status-dot {% if record %}dot-present{% endif %}"><i></i> {% if record.is_half_day %}Half Day{% else %}Present{% endif %}</span>
         {% if record %}<span class="pill {% if record.work_mode == 'field' %}pill-orange{% else %}pill-grey{% endif %} ms-auto">{{ record.location_label }}</span>{% endif %}
       </div>
       <div class="small text-secondary mb-2">
@@ -61,7 +61,7 @@
       </div>
       <div class="tiles mb-0">
         <div class="tile"><div class="tile-num">{{ summary.period_working_days }}</div><div class="tile-lbl">Working days in {{ period.label }}</div></div>
-        <div class="tile"><div class="tile-num text-green">{{ summary.present }}</div><div class="tile-lbl">Present</div></div>
+        <div class="tile"><div class="tile-num text-green">{{ summary.present }}</div><div class="tile-lbl">Present ({{ summary.half_day }} half day)</div></div>
         <div class="tile"><div class="tile-num text-danger">{{ summary.absent }}</div><div class="tile-lbl">Absent</div></div>
         <div class="tile"><div class="tile-num text-orange">{{ summary.leave }}</div><div class="tile-lbl">Leave</div></div>
         <div class="tile tile-field">
@@ -77,7 +77,7 @@
   <div class="col-12">
     <div class="panel">
       <div class="d-flex align-items-center mb-3">
-        <h6 class="mb-0 me-auto">Today's project update <span class="text-secondary small">- <span class="dt">{{ today|date:"d-M-Y" }}</span></span></h6>
+        <h6 class="mb-0 me-auto">Today's project update <span class="text-secondary small">- {{ today|date:"d-M-Y" }}</span></h6>
         <a class="btn btn-outline-light btn-sm" href="{% url 'project_list' %}">All projects</a>
       </div>
       {% include "portal/_daily_update.html" with plist=projects_current next="dashboard" %}

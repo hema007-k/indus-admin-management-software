@@ -1,7 +1,7 @@
 """Business logic shared by the website views and the REST API."""
 import calendar
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -10,11 +10,11 @@ from django.utils import timezone
 from .middleware import memo as request_memo
 from django.db import models
 from .models import (
-    Attendance, Employee, Holiday, LeaveRequest, LeaveType, PermissionTransfer, Project, ProjectAssignment,
+    Attendance, AttendancePolicy, Employee, Holiday, LeaveRequest, LeaveType, PermissionTransfer, Project, ProjectAssignment,
     ProjectUpdate,
 )
 
-PERMS = ("employees", "projects", "leave", "attendance")      # the areas that can be handed over while somebody is on leave
+PERMS = ("employees", "projects", "leave", "attendance", "attendance_times_edit")      # the areas that can be handed over while somebody is on leave
 # Employees and Projects each have View / Create / Edit. "employees" / "projects" alone = has at least one of the three.
 GRANULAR = ("employees_view", "employees_create", "employees_edit", "projects_view", "projects_create", "projects_edit")
 
@@ -51,13 +51,18 @@ def perms_of_employee(emp):
     if not emp:
         return set()
     if emp.is_manager:
-        return set(PERMS) | set(GRANULAR)
+        full = set(PERMS) | set(GRANULAR)
+        # Admin remains unrestricted. HR receives time-edit permission only when explicitly ticked by Admin/HR.
+        if emp.role == Employee.ROLE_HR and not emp.can_edit_attendance_times:
+            full.discard("attendance_times_edit")
+        return full
     flags = {
         "employees_view": emp.can_view_employees, "employees_create": emp.can_create_employees,
         "employees_edit": emp.can_edit_employees,
         "projects_view": emp.can_view_projects, "projects_create": emp.can_create_projects,
         "projects_edit": emp.can_edit_projects,
         "leave": emp.can_manage_leave, "attendance": emp.can_manage_attendance,
+        "attendance_times_edit": emp.can_edit_attendance_times,
     }
     out = {k for k, v in flags.items() if v}
     for area in ("employees", "projects"):
@@ -334,6 +339,11 @@ def clock_out(employee):
 
 # ---------------------------------------------------------------- biometric device punches
 MIN_PUNCH_GAP_SECONDS = 120   # a second punch within 2 minutes is the same touch (double scan) - ignored
+HALF_DAY_CUTOFF = time(13, 0)  # first attendance punch after 1:00 PM is a half day
+
+def is_half_day_record(record):
+    """A biometric/manual attendance record whose first-in time is after 1 PM."""
+    return bool(record and record.in_time and record.in_time > HALF_DAY_CUTOFF)
 
 
 def find_employee_by_device_id(user_id):
@@ -565,6 +575,30 @@ def validate_leave(employee, leave_type, start, end, exclude_pk=None, half_day=F
 
 
 # ---------------------------------------------------------------- attendance summaries
+def attendance_company_start_date():
+    """Cached company-wide attendance start date (default 01-Dec-2026)."""
+    memo = request_memo()
+    key = ("attendance_company_start_date",)
+    if memo is not None and key in memo:
+        return memo[key]
+    value = AttendancePolicy.objects.filter(pk=1).values_list("start_date", flat=True).first()
+    if value is None:
+        value = date(2026, 12, 1)
+    if memo is not None:
+        memo[key] = value
+    return value
+
+
+def attendance_effective_start(employee, company_start=None):
+    """No attendance is calculated before the company start date or the employee joining date."""
+    company_start = company_start or attendance_company_start_date()
+    joining = getattr(employee, "joining_date", None)
+    return max(company_start, joining) if joining else company_start
+
+
+def _employee_period_start(employee, start, company_start=None):
+    return max(start, attendance_effective_start(employee, company_start))
+
 def _summarize(records, leave_set, start, end, today, hol):
     """Core of the automatic attendance + working-day calculation.
 
@@ -575,11 +609,14 @@ def _summarize(records, leave_set, start, end, today, hol):
     net_working_days = working_days - leave    |  office / field = present days by work mode
     """
     last = min(end, today)
-    out = dict(working_days=0, present=0, leave=0, absent=0, office=0, field=0, net_working_days=0, percent=0,
+    out = dict(working_days=0, present=0, half_day=0, leave=0, absent=0, office=0, field=0, net_working_days=0, percent=0,
                holidays=0, pending=0, field_on=0, field_off=0, field_unset=0)
     # working days in the WHOLE month / year (e.g. "Working days in October"), not only up to today
     out["period_working_days"] = working_days_between(start, end, hol)
     if last < start:
+        out["period_working_days"] = 0
+        out["percent"] = None
+        out["no_attendance_record"] = True
         return out
     present_working = 0
     for d in daterange(start, last):
@@ -591,6 +628,9 @@ def _summarize(records, leave_set, start, end, today, hol):
             out["holidays"] += 1
         if rec:
             out["present"] += 1
+            is_half = is_half_day_record(rec)
+            if is_half:
+                out["half_day"] += 1
             if rec.work_mode == Attendance.MODE_FIELD:
                 out["field"] += 1
                 if rec.field_type == Attendance.FIELD_ONSHORE:
@@ -602,7 +642,7 @@ def _summarize(records, leave_set, start, end, today, hol):
             else:
                 out["office"] += 1
             if working:
-                present_working += 1
+                present_working += 0.5 if is_half else 1
         elif working and d in leave_set:
             out["leave"] += 1
         elif working and d < today:
@@ -628,8 +668,17 @@ def load_period(employee, start, end):
     return _load(employee, start, end)
 
 
+def _no_attendance_summary():
+    return dict(working_days=0, present=0, half_day=0, leave=0, absent=0, office=0, field=0,
+                net_working_days=0, percent=None, holidays=0, pending=0, field_on=0, field_off=0,
+                field_unset=0, period_working_days=0, no_attendance_record=True)
+
+
 def period_summary(employee, start, end, today=None, loaded=None):
     today = today or timezone.localdate()
+    start = _employee_period_start(employee, start)
+    if start > end:
+        return _no_attendance_summary()
     records, leave_set, hol = loaded or _load(employee, start, end)
     return _summarize(records, leave_set, start, end, today, hol)
 
@@ -658,10 +707,16 @@ def bulk_period_summaries(employees, start, end, today=None, leave_map=None):
     hol = load_holidays(start, end)
     if leave_map is None:
         leave_map = load_leave_ranges(ids)
-    return {
-        e.pk: _summarize(recs[e.pk], leave_dates(leave_map.get(e.pk), start, end, hol), start, end, today, hol)
-        for e in employees
-    }
+    company_start = attendance_company_start_date()
+    result = {}
+    for e in employees:
+        effective_start = _employee_period_start(e, start, company_start)
+        if effective_start > end:
+            result[e.pk] = _no_attendance_summary()
+        else:
+            result[e.pk] = _summarize(recs[e.pk], leave_dates(leave_map.get(e.pk), effective_start, end, hol),
+                                      effective_start, end, today, hol)
+    return result
 
 
 def month_percent_map(employees, today=None):
@@ -683,16 +738,19 @@ def yearly_breakdown(employee, year, today=None, loaded=None):
         if start > today:
             break
         end = date(year, m, calendar.monthrange(year, m)[1])
-        r = _summarize(records, leave_set, start, end, today, hol)
+        effective_start = _employee_period_start(employee, start)
+        r = _no_attendance_summary() if effective_start > end else _summarize(records, leave_set, effective_start, end, today, hol)
         r["month"] = start.strftime("%B")
         rows.append(r)
-    total = _summarize(records, leave_set, y0, y1, today, hol)
+    total_start = _employee_period_start(employee, y0)
+    total = _no_attendance_summary() if total_start > y1 else _summarize(records, leave_set, total_start, y1, today, hol)
     return rows, total
 
 
 def attendance_rows(employee, start, end, today=None, loaded=None):
     """Daily in/out list for start..end (newest first), up to today."""
     today = today or timezone.localdate()
+    start = _employee_period_start(employee, start)
     last = min(end, today)
     if last < start:
         return []
@@ -706,7 +764,7 @@ def attendance_rows(employee, start, end, today=None, loaded=None):
             hours = f"{int(secs // 3600)}h {int(secs % 3600 // 60):02d}m"
         reason = off_reason(d, hol)
         if rec:
-            status = "Present"
+            status = "Half Day" if is_half_day_record(rec) else "Present"
         elif reason:
             status = "Holiday"
         elif d in leave_set:
@@ -768,6 +826,9 @@ def sync_assignments(project, employees, modes=None, is_new=False, today=None, d
     for pk, a in existing.items():
         if pk not in wanted:
             a.delete()
+    # Keep the legacy Project.employees relation in sync with ProjectAssignment.
+    # Older project records may have assignments without matching M2M links.
+    project.employees.set([a.employee_id for a in project.assignments.all()])
     return added
 
 
@@ -828,7 +889,9 @@ def project_metrics(project, leave_map=None, today=None):
     """
     today = today or timezone.localdate()
     assignments = {a.employee_id: a for a in project.assignments.all()}
-    employees = list(project.employees.all())
+    # ProjectAssignment is the source of truth for assigned members.
+    # The legacy Project.employees M2M may be empty on older records.
+    employees = [a.employee for a in project.assignments.select_related("employee__user", "employee__designation").all()]
     if leave_map is None:
         leave_map = load_leave_ranges([e.pk for e in employees])
     last = min(project.end_date or today, today)
@@ -889,8 +952,8 @@ def employee_project_view(employee, today=None):
     """Projects of one employee split into current / completed, with work mode and own net days."""
     today = today or timezone.localdate()
     leave_map = load_leave_ranges([employee.pk])
-    projects = list(Project.objects.filter(employees=employee).prefetch_related(
-        "employees__user", "assignments", "updates").distinct())
+    projects = list(Project.objects.filter(assignments__employee=employee).prefetch_related(
+        "employees__user", "assignments__employee__user", "assignments__employee__designation", "updates").distinct())
     today_updates = {u.project_id: u for u in ProjectUpdate.objects.filter(employee=employee, date=today)}
     out = {"current": [], "completed": [], "office_days": 0, "field_days": 0}
     for p in projects:
